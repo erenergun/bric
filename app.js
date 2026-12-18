@@ -234,7 +234,7 @@ function render(){
   else if(same){if(npw)npw.scrollTop=keep;v.scrollTop=mainTop}
 }
 let rq=0;
-function soon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;const a=document.activeElement;if(ui.tab==='ayar'&&a&&a.matches&&a.matches('input'))return;render()})}
+function soon(){if(rq)return;rq=setTimeout(()=>{rq=0;const a=document.activeElement;if(ui.tab==='ayar'&&a&&a.matches&&a.matches('input'))return;render()},16)}
 function updKp(){
   const o=$('#num');if(!o)return;
   o.textContent=ui.typed||'0';o.classList.toggle('z',!ui.typed);

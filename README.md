@@ -10,7 +10,7 @@ Briç masası için ortak ve canlı bir skor defteri. Telefona web uygulaması o
   - ortaklık tablosu (Toplam, Genel Toplam),
   - canlı eşitleme,
   - yedek alma.
-- `config.js`: Firebase web ayarları ve masa kodunun SHA-256 özeti.
+- `config.js`: Firebase web ayarları.
 - `fb.js`: Firebase SDK'sı (13.4.0), tek dosyaya paketlenmiş hali.
 - `manifest.webmanifest`, `sw.js`, `icons/`: Ana ekrana yükleme ve çevrimdışı açılış için gerekenler.
 - `firestore.rules`: Firestore güvenlik kuralları. Firebase konsolunda Rules sekmesine yapıştırılır.
@@ -27,4 +27,4 @@ Her şey `masalar/{masaKodu}/` altında duruyor:
   - `fin` (oyun bitti mi).
 - `presence/{cihaz}`: o an uygulamayı kimin açık tuttuğu.
 
-Masa kodu sadece WhatsApp ile gönderilen linkte bulunur (`#m=...`). Depoda yalnızca kodun özeti var.
+Masa kodu sadece WhatsApp ile gönderilen linkte bulunur (`#m=...`). Depoda kodun kendisi ya da özeti yoktur; uygulama kodu Firebase'de karşılığı var mı diye bakarak doğrular.

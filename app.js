@@ -1,5 +1,5 @@
 import {initializeApp,getAuth,signInAnonymously,onAuthStateChanged,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,getDocs,writeBatch,arrayUnion,arrayRemove,deleteField,serverTimestamp} from './fb.js';
-import {firebaseConfig,MASA_HASH} from './config.js';
+import {firebaseConfig} from './config.js';
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -214,7 +214,7 @@ function viewAyar(){
 function gateView(msg){
   document.body.classList.add('gate');
   $('#view').className='';
-  $('#view').innerHTML=`<div class="gatebox card"><div class="suits" aria-hidden="true" style="font-size:28px"><b style="color:var(--ink)">♠</b><i>♥</i><i>♦</i><b style="color:var(--ink)">♣</b></div><h2>Masa kodu</h2><p class="hint">Uygulamayı WhatsApp’taki davet linkinden açın ya da mesajdaki masa kodunu yazın.</p>${msg?`<p class="warnp">${esc(msg)}</p>`:''}<input id="gcode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="bebek-…" aria-label="Masa kodu"><button class="big" data-act="gate" style="width:100%">Gir</button></div>`;
+  $('#view').innerHTML=`<div class="gatebox card"><div class="suits" aria-hidden="true" style="font-size:28px"><b style="color:var(--ink)">♠</b><i>♥</i><i>♦</i><b style="color:var(--ink)">♣</b></div><h2>Masa kodu</h2><p class="hint">Uygulamayı WhatsApp’taki davet linkinden açın ya da mesajdaki masa kodunu yazın.</p>${msg?`<p class="warnp">${esc(msg)}</p>`:''}<input id="gcode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Masa kodu" aria-label="Masa kodu"><button class="big" data-act="gate" style="width:100%">Gir</button></div>`;
   setStat('Masa kodu bekleniyor','wait');
 }
 
@@ -537,9 +537,8 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(ui.
 
 /* ---------- connect ---------- */
 const norm=c=>String(c||'').trim().toLowerCase();
-async function hash(c){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(c));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function okCode(c){try{return (await hash(c))===MASA_HASH}catch(e){return false}}
-async function tryCode(c){c=norm(c);if(await okCode(c)){LS.set('bric.masa',c);connect(c)}else gateView('Bu kod tutmadı. WhatsApp mesajındaki kodu kontrol edin.')}
+function tryCode(c){c=norm(c);if(!c){gateView('Masa kodunu yazın.');return}LS.set('bric.masa',c);connect(c)}
+function badCode(){LS.del('bric.masa');try{sessionStorage.setItem('bric.err','1')}catch(e){}location.replace(location.pathname)}
 function connect(code){
   masa=code;document.body.classList.remove('gate');
   $('#view').innerHTML='<p class="loading">Bağlanıyor…</p>';setStat('Bağlanıyor','wait');
@@ -566,7 +565,7 @@ function listen(){
   listening=true;
   onSnapshot(AYAR(),snap=>{
     if(!snap.exists()){
-      if(!snap.metadata.fromCache){const carry={};defPlayers().forEach(p=>carry[p.id]=0);W(setDoc(AYAR(),{players:defPlayers(),carry,carryYear:new Date().getFullYear()}))}
+      if(!snap.metadata.fromCache)badCode();
       return;
     }
     const d=snap.data();
@@ -582,10 +581,11 @@ function listen(){
 
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-(async()=>{
+(()=>{
   const h=new URLSearchParams(location.hash.slice(1));
   const code=norm(h.get('m')||LS.get('bric.masa'));
-  if(code&&await okCode(code)){LS.set('bric.masa',code);connect(code)}
-  else gateView(h.get('m')?'Linkteki kod tutmadı.':'');
+  let err=false;try{err=sessionStorage.getItem('bric.err')==='1';sessionStorage.removeItem('bric.err')}catch(e){}
+  if(code&&!err){LS.set('bric.masa',code);connect(code)}
+  else gateView(err?'Bu kod tutmadı. WhatsApp mesajındaki kodu kontrol edin.':'');
 })();
 window.__bric={analyze,dayTable,genel,S,get rubs(){return rubs}};

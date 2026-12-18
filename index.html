@@ -42,7 +42,7 @@ nav button.on{color:#fff;border-top-color:#fff;background:rgba(255,255,255,.07)}
 body.gate nav{display:none}
 
 main.oy{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;overflow:hidden;padding-bottom:8px}
-@media (min-width:760px){main.oy{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto auto auto minmax(0,1fr);column-gap:14px}main.oy .rbar,main.oy .live{grid-column:1/-1}main.oy .padwrap{grid-row:3/5}main.oy .done{grid-column:2;margin-top:0;margin-bottom:8px}main.oy .kp{grid-column:2;margin-top:0;align-self:start;max-height:100%;overflow:auto}}
+@media (min-width:900px) and (orientation:landscape){main.oy{grid-template-columns:minmax(0,1fr) minmax(380px,40%);grid-template-rows:auto auto auto minmax(0,1fr);column-gap:14px}main.oy .rbar,main.oy .live{grid-column:1/-1}main.oy .padwrap{grid-row:3/5}main.oy .done{grid-column:2;margin-top:0;margin-bottom:8px}main.oy .kp{grid-column:2;margin-top:0;align-self:start;max-height:100%;overflow:auto}}
 .rbar{display:flex;align-items:center;gap:8px;color:#fff;padding:2px 0 4px}
 .rt{white-space:nowrap}.rt b{font:700 24px var(--num)}.rt small{opacity:.8;margin-left:6px;font-size:14px}
 .rch{display:flex;gap:6px;overflow-x:auto;flex:1}
@@ -197,6 +197,7 @@ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:13p
 .gatebox h2{font-size:34px;line-height:1.05;margin:6px 0 10px}
 .gatebox input{text-align:center;font-size:20px;margin:6px 0 12px}
 .loading{color:#fff;text-align:center;margin-top:20vh;font-size:18px}
+@media (min-width:700px){.tot{font-size:58px}.nm{font-size:20px}.e{font-size:31px;padding:2px 24px}.k{min-height:68px;font-size:34px}.add{min-height:72px;font-size:22px}#num{font-size:50px}.lastby{font-size:15px}.ghost2{min-height:52px;font-size:17px}.zn i{width:16px;height:16px}.zn b{font-size:15px}.bl{font-size:15px}.pr{height:8px}.rt b{font-size:30px}.live{font-size:16px}nav button{font-size:18px;min-height:64px}.ust{min-height:96px}.gm{min-height:60px}.gl span{font-size:15px}.keys{gap:8px}.done p{font-size:17px}}
 </style>
 </head>
 <body>

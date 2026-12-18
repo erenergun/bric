@@ -167,11 +167,14 @@ function viewTablo(){
     const c=T.cell[a+'|'+b];
     return c?`<td><button class="cv ${cls(c.sum)}" data-act="cell" data-a="${esc(a)}" data-b="${esc(b)}">${sg(c.sum)}</button></td>`:'<td></td>';
   };
-  const rowv=(lbl,o,k)=>`<tr class="${k}"><th>${lbl}</th>${P.map(p=>`<td class="${cls(o[p.id]||0)}">${sg(o[p.id]||0)}</td>`).join('')}</tr>`;
+  const sum=o=>P.reduce((a,p)=>a+(o[p.id]||0),0);
+  const rowv=(lbl,o,k)=>{const t=sum(o);return `<tr class="${k}"><th>${lbl}</th>${P.map(p=>`<td class="${cls(o[p.id]||0)}">${sg(o[p.id]||0)}</td>`).join('')}<td class="sm${t?' bad':''}">${sg(t)}</td></tr>`};
+  const gs=sum(G.gen),ts=sum(T.tot);
+  const bad=(ts||gs)?`<p class="note warnn">Yatay toplam sıfır değil (Toplam ${sg(ts)}, Genel ${sg(gs)}). ${gs&&!ts?'Ayarlar’daki devreden değerlerinin toplamı 0 olmalı.':''}</p>`:'';
   const warn=T.open?`<p class="note">${T.open} oyun henüz bitmedi; bitince tabloya işlenir.</p>`:'';
-  return dayNav(day)+warn+backupNudge()+`<p class="rot">Telefonu yan çevirince tablonun tamamı sığar.</p>
-  <div class="tw"><table><thead><tr><th class="cn"></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
-  ${P.map(r=>`<tr><th>${esc(r.name)}</th>${P.map(c=>td(r.id,c.id)).join('')}</tr>`).join('')}
+  return dayNav(day)+warn+bad+backupNudge()+`<p class="rot">Telefonu yan çevirince tablonun tamamı sığar.</p>
+  <div class="tw"><table><thead><tr><th class="cn"></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}<th class="sm">Yatay toplam</th></tr></thead><tbody>
+  ${P.map(r=>`<tr><th>${esc(r.name)}</th>${P.map(c=>td(r.id,c.id)).join('')}<td class="sm"></td></tr>`).join('')}
   ${rowv('Toplam',T.tot,'tot')}${rowv('Önceki genel',G.prev,'prev')}${rowv('Genel Toplam',G.gen,'gen')}</tbody></table></div>
   ${rank(G.gen)}<div class="acts"><button class="ghost" data-act="copyres">Sonuçları kopyala</button></div>`;
 }
@@ -202,6 +205,7 @@ function viewAyar(){
   <section class="card"><h3>Oyuncular</h3><p class="hint"><b>Devreden:</b> uygulamaya geçmeden önceki son Genel Toplam (kağıttan), yalnızca ${S.carryYear} yılı için. Genel Toplam her yıl 1 Ocak’ta sıfırdan başlar. Değişiklik herkesin telefonuna gider.</p>
   <div class="plh"><span>Ad</span><span style="text-align:right">Devreden ${S.carryYear}</span><span></span></div>
   ${P.map(p=>`<div class="pl"><input id="pn-${esc(p.id)}" data-chg="pname" data-id="${esc(p.id)}" value="${esc(p.name)}" aria-label="Oyuncu adı"><input id="pc-${esc(p.id)}" data-chg="pcarry" data-id="${esc(p.id)}" type="number" step="10" value="${Number(S.carry[p.id])||0}" aria-label="${esc(p.name)} devreden"><span>${used(p.id)?'':`<button class="ghost3 small" data-act="pdel" data-id="${esc(p.id)}">Sil</button>`}</span></div>`).join('')}
+  ${(()=>{const t=P.reduce((a,p)=>a+(Number(S.carry[p.id])||0),0);return `<p class="${t?'warnp':'hint'}">Devredenlerin toplamı: <b>${sg(t)}</b>${t?' — 0 olmalı, kağıttaki değerleri kontrol edin.':' ✓'}</p>`})()}
   <button class="ghost3" data-act="padd">+ Oyuncu ekle</button></section>
   <section class="card"><h3>Yedek</h3><p class="hint">Bütün oyunlar ortak veritabanında saklanıyor. Yine de ayda bir yedek dosyası almak iyi olur; bir kişinin alması yeterli. Son yedek: <b>${age}</b>.</p>
   <div class="btns"><button class="big" data-act="bkp">Yedek dosyası al</button><button class="ghost3" data-act="bkcopy">Yedeği kopyala</button><label class="filebtn">Dosyadan geri yükle<input type="file" id="bkfile" accept=".json,application/json"></label></div></section>`;

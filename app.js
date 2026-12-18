@@ -18,9 +18,9 @@ const DEF=['Burcu','Değer / Mehmet','Ender','Gökhan','Hasip','Melih','Namık',
 const defPlayers=()=>DEF.map((n,i)=>({id:'p'+(i+1),name:n}));
 
 /* ---------- state ---------- */
-const S={players:[],carry:{},carryYear:new Date().getFullYear(),lastBackup:null,days:[]};
+const S={players:[],carry:{},carryYear:new Date().getFullYear(),lastBackup:null,yedek:{},days:[]};
 const yr=d=>d?+d.date.slice(0,4):new Date().getFullYear();
-let rubs={},pres={},db=null,masa=null,unsubR=null,listening=false,ready=false,pending=false,installEv=null;
+let rubs={},trash={},hk=false,pres={},db=null,masa=null,unsubR=null,listening=false,ready=false,pending=false,installEv=null;
 const clientId=LS.get('bric.cid')||(()=>{const c=uid();LS.set('bric.cid',c);return c})();
 const me={get id(){return LS.get('bric.me')||''},set id(v){LS.set('bric.me',v)}};
 const ui={tab:'oyun',typed:'',viewDay:null,sh:null,scroll:false,rub:LS.get('bric.rub')};
@@ -207,7 +207,8 @@ function viewAyar(){
   ${P.map(p=>`<div class="pl"><input id="pn-${esc(p.id)}" data-chg="pname" data-id="${esc(p.id)}" value="${esc(p.name)}" aria-label="Oyuncu adı"><input id="pc-${esc(p.id)}" data-chg="pcarry" data-id="${esc(p.id)}" type="number" step="10" value="${Number(S.carry[p.id])||0}" aria-label="${esc(p.name)} devreden"><span>${used(p.id)?'':`<button class="ghost3 small" data-act="pdel" data-id="${esc(p.id)}">Sil</button>`}</span></div>`).join('')}
   ${(()=>{const t=P.reduce((a,p)=>a+(Number(S.carry[p.id])||0),0);return `<p class="${t?'warnp':'hint'}">Devredenlerin toplamı: <b>${sg(t)}</b>${t?' — 0 olmalı, kağıttaki değerleri kontrol edin.':' ✓'}</p>`})()}
   <button class="ghost3" data-act="padd">+ Oyuncu ekle</button></section>
-  <section class="card"><h3>Yedek</h3><p class="hint">Bütün oyunlar ortak veritabanında saklanıyor. Yine de ayda bir yedek dosyası almak iyi olur; bir kişinin alması yeterli. Son yedek: <b>${age}</b>.</p>
+  ${ayarExtra()}
+  <section class="card"><h3>Yedek dosyası</h3><p class="hint">Otomatik yedekler aynı veritabanında duruyor. Hesap ya da proje kaybına karşı ayda bir yedek dosyası alıp WhatsApp grubuna ya da Drive’a atın; bir kişinin alması yeterli. Son yedek: <b>${age}</b>.</p>
   <div class="btns"><button class="big" data-act="bkp">Yedek dosyası al</button><button class="ghost3" data-act="bkcopy">Yedeği kopyala</button><label class="filebtn">Dosyadan geri yükle<input type="file" id="bkfile" accept=".json,application/json"></label></div></section>`;
 }
 function gateView(msg){
@@ -373,16 +374,62 @@ function parseBackup(o){
 function importText(txt){
   let o;try{o=JSON.parse(txt)}catch(e){toast('Bu bir yedek dosyası değil');return}
   const b=parseBackup(o);if(!b){toast('Yedek okunamadı');return}
+  askImport(b,'');
+}
+function askImport(b,label){
   ui.sh={kind:'imp',b};
-  sheet(`<h3>Yedek geri yüklensin mi?</h3><p>Yedekte ${b.ayar.players.length} oyuncu ve ${b.rubbers.length} oyun var. <b>Ortak veritabanındaki bütün oyunlar silinip</b> yerine bunlar yazılacak; herkesin telefonu değişecek. Onaylamak için kutuya <b>YÜKLE</b> yazın.</p><input id="impin" autocomplete="off" aria-label="Onay"><div class="row"><button class="ghost3" data-act="close">Vazgeç</button><button class="danger" data-act="impok">Geri yükle</button></div>`);
+  sheet(`<h3>Yedek geri yüklensin mi?</h3>${label?`<p class="hint">${esc(label)}</p>`:''}<p>Yedekte ${b.ayar.players.length} oyuncu ve ${b.rubbers.length} oyun var. <b>Ortak veritabanındaki bütün oyunlar silinip</b> yerine bunlar yazılacak; herkesin telefonu değişecek. Şu anki durum da önce ayrıca yedeklenir. Onaylamak için kutuya <b>YÜKLE</b> yazın.</p><input id="impin" autocomplete="off" aria-label="Onay"><div class="row"><button class="ghost3" data-act="close">Vazgeç</button><button class="danger" data-act="impok">Geri yükle</button></div>`);
 }
 async function doImport(b){
+  await makeBackup(todayStr()+'_once');
   const ops=[];
   const old=await getDocs(col('rubbers'));
   old.forEach(d=>ops.push(['del',d.ref]));
   b.rubbers.forEach(r=>{const {id,...rest}=r;ops.push(['set',RUB(id||uid()),rest])});
-  ops.push(['set',AYAR(),{players:b.ayar.players,carry:b.ayar.carry,carryYear:b.ayar.carryYear||b.ayar.season||S.carryYear}]);
-  for(let i=0;i<ops.length;i+=400){const bt=writeBatch(db);ops.slice(i,i+400).forEach(([k,ref,data])=>k==='del'?bt.delete(ref):bt.set(ref,data));await bt.commit()}
+  ops.push(['upd',AYAR(),{players:b.ayar.players,carry:b.ayar.carry,carryYear:b.ayar.carryYear||b.ayar.season||S.carryYear}]);
+  for(let i=0;i<ops.length;i+=400){const bt=writeBatch(db);ops.slice(i,i+400).forEach(([k,ref,data])=>k==='del'?bt.delete(ref):k==='upd'?bt.update(ref,data):bt.set(ref,data));await bt.commit()}
+}
+
+/* ---------- otomatik yedek ve çöp kutusu ---------- */
+const KEEP=10,CH=400000;
+function dayLast(d){let m=0;d.rubbers.forEach(r=>{m=Math.max(m,r.c||0,r.finAt||0);(r.entries||[]).forEach(e=>{m=Math.max(m,e.t||0)})});return m}
+async function makeBackup(key){
+  const txt=await backupData(),parts=Math.max(1,Math.ceil(txt.length/CH)),at=Date.now(),n=JSON.parse(txt).rubbers.length;
+  const bt=writeBatch(db);
+  for(let i=0;i<parts;i++)bt.set(doc(db,'masalar',masa,'yedekler',key+'_'+i),{key,part:i,parts,at,data:txt.slice(i*CH,(i+1)*CH)});
+  bt.update(AYAR(),{['yedek.'+key]:{at,parts,n,by:me.id==='x'?'':me.id}});
+  await bt.commit();
+  const all=Object.assign({},S.yedek,{[key]:{at,parts}});
+  const old=Object.keys(all).sort((a,b)=>all[b].at-all[a].at).slice(KEEP);
+  if(old.length){const pb=writeBatch(db);old.forEach(k=>{for(let i=0;i<(all[k].parts||1);i++)pb.delete(doc(db,'masalar',masa,'yedekler',k+'_'+i));pb.update(AYAR(),{['yedek.'+k]:deleteField()})});await pb.commit()}
+}
+async function autoBackup(){
+  if(!navigator.onLine||!db)return;
+  const t=todayStr(),past=S.days.filter(d=>d.date<t),d=past[past.length-1];if(!d)return;
+  const y=S.yedek[d.date];if(y&&y.at>=dayLast(d))return;
+  await makeBackup(d.date);
+}
+async function housekeep(){
+  const lim=Date.now()-30*864e5;
+  Object.values(trash).forEach(r=>{if(r.del<lim)deleteDoc(RUB(r.id)).catch(()=>{})});
+  try{await autoBackup()}catch(e){console.error(e)}
+}
+async function restoreBackup(key){
+  const y=S.yedek[key];if(!y)return;
+  const snap=await getDocs(query(col('yedekler'),where('key','==',key)));
+  const ps=[];snap.forEach(d=>{const o=d.data();if(o.part<y.parts&&o.at===y.at)ps[o.part]=o.data});
+  for(let i=0;i<y.parts;i++)if(typeof ps[i]!=='string')throw new Error('yedek parçası eksik');
+  const b=parseBackup(JSON.parse(ps.join('')));if(!b)throw new Error('biçim');
+  askImport(b,ykLabel(key,y));
+}
+const ykLabel=(k,y)=>(k.endsWith('_once')?'Geri yükleme öncesi · ':'')+fmtDay(k.slice(0,10))+' günü · '+new Date(y.at).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+(y.n||0)+' oyun';
+function ayarExtra(){
+  const T=Object.values(trash).sort((a,b)=>b.del-a.del);
+  const tr=T.length?T.map(r=>{const a=analyze(r),g=Math.floor((Date.now()-r.del)/864e5);return `<div class="tri"><div><b>${esc(fmtDay(r.date))}</b><small>${esc(pairTxt(r.L))} ${a.tot[0]} – ${a.tot[1]} ${esc(pairTxt(r.R))} · ${who(r.delBy)?esc(who(r.delBy))+' sildi, ':''}${g?g+' gün önce':'bugün'}</small></div><button class="ghost3 small" data-act="untrash" data-id="${esc(r.id)}">Geri al</button></div>`}).join(''):'<p class="hint">Çöp kutusu boş.</p>';
+  const Y=Object.keys(S.yedek).sort((a,b)=>S.yedek[b].at-S.yedek[a].at);
+  const yl=Y.length?Y.map(k=>`<div class="tri"><div><b>${esc(ykLabel(k,S.yedek[k]))}</b></div><button class="ghost3 small" data-act="yrest" data-k="${esc(k)}">Geri yükle</button></div>`).join(''):'<p class="hint">Henüz otomatik yedek yok. İlk briç günü bitince alınır.</p>';
+  return `<section class="card"><h3>Çöp kutusu</h3><p class="hint">Silinen oyunlar 30 gün burada durur, sonra kendiliğinden silinir.</p>${tr}</section>
+  <section class="card"><h3>Otomatik yedekler</h3><p class="hint">Her briç günü bittikten sonra uygulamayı ilk açan telefon o günün yedeğini alır. Son ${KEEP} yedek saklanır.</p>${yl}<div class="btns" style="margin-top:10px"><button class="ghost3" data-act="bknow">Şimdi yedekle</button></div></section>`;
 }
 
 let lastBeat=0;
@@ -431,8 +478,11 @@ const acts={
   },
   open:b=>openRub(b.dataset.id),
   reopen:b=>{const {r}=findRub(b.dataset.id);if(!r)return;W(updateDoc(RUB(r.id),{fin:false,finAt:deleteField(),finBy:deleteField()}));ui.rub=r.id;LS.set('bric.rub',r.id);closeSheet();ui.tab='oyun';render();toast('Oyun yeniden açıldı; bitirince tablo güncellenir')},
-  rdel:b=>{const {d,r}=findRub(b.dataset.id);if(!r)return;const no=d.rubbers.indexOf(r)+1;sheet(`<h3>Oyun ${no} silinsin mi?</h3><p>Bu oyundaki tüm girişler herkes için silinir${r.fin?' ve ana tablodan çıkarılır':''}. Geri alınamaz.</p><div class="row"><button class="ghost3" data-act="close">Vazgeç</button><button class="danger" data-act="rdelok" data-id="${esc(r.id)}">Sil</button></div>`)},
-  rdelok:b=>{const id=b.dataset.id;W(deleteDoc(RUB(id)));if(ui.rub===id){ui.rub=null;LS.del('bric.rub')}closeSheet();toast('Oyun silindi')},
+  rdel:b=>{const {d,r}=findRub(b.dataset.id);if(!r)return;const no=d.rubbers.indexOf(r)+1;sheet(`<h3>Oyun ${no} silinsin mi?</h3><p>Oyun herkes için çöp kutusuna taşınır${r.fin?' ve ana tablodan çıkarılır':''}. 30 gün içinde <b>Ayarlar → Çöp kutusu</b>’ndan geri alınabilir.</p><div class="row"><button class="ghost3" data-act="close">Vazgeç</button><button class="danger" data-act="rdelok" data-id="${esc(r.id)}">Sil</button></div>`)},
+  rdelok:b=>{const id=b.dataset.id;W(updateDoc(RUB(id),{del:Date.now(),delBy:me.id==='x'?'':me.id}));if(ui.rub===id){ui.rub=null;LS.del('bric.rub')}closeSheet();toast('Oyun çöp kutusuna taşındı')},
+  untrash:b=>{W(updateDoc(RUB(b.dataset.id),{del:deleteField(),delBy:deleteField()}));toast('Oyun geri alındı')},
+  bknow:async()=>{toast('Yedekleniyor…');try{await makeBackup(todayStr());toast('Yedek alındı')}catch(e){toast('Yedek alınamadı: '+(e.code||e.message))}},
+  yrest:async b=>{try{await restoreBackup(b.dataset.k)}catch(e){toast('Yedek okunamadı: '+(e.code||e.message))}},
   dprev:()=>{const ds=days(),i=ds.indexOf(vDay());if(i>0){ui.viewDay=ds[i-1].id;render()}},
   dnext:()=>{const ds=days(),i=ds.indexOf(vDay());if(i<ds.length-1){ui.viewDay=ds[i+1].id;render()}},
   cell:b=>openCell(b.dataset.a,b.dataset.b),
@@ -493,11 +543,12 @@ function connect(code){
 function listenRubs(){
   if(unsubR)unsubR();
   unsubR=onSnapshot(query(col('rubbers'),where('date','>=',(new Date().getFullYear()-1)+'-01-01')),{includeMetadataChanges:true},snap=>{
-    const n={};snap.forEach(d=>{n[d.id]=Object.assign({id:d.id},d.data())});
-    rubs=n;pending=snap.metadata.hasPendingWrites;rebuild();
+    const n={},tr={};snap.forEach(d=>{const o=Object.assign({id:d.id},d.data());(o.del?tr:n)[d.id]=o});
+    rubs=n;trash=tr;pending=snap.metadata.hasPendingWrites;rebuild();
     if(!ready&&!snap.metadata.fromCache)ready=true;
     if(!ready&&snap.size)ready=true;
     status();soon();
+    if(ready&&!hk){hk=true;setTimeout(housekeep,4000)}
   },e=>{console.error(e);setStat('Okuma hatası: '+(e.code||''),'off')});
   setTimeout(()=>{if(!ready){ready=true;soon()}},6000);
 }
@@ -509,7 +560,7 @@ function listen(){
       return;
     }
     const d=snap.data();
-    S.players=d.players||[];S.carry=d.carry||{};S.lastBackup=d.lastBackup||null;
+    S.players=d.players||[];S.carry=d.carry||{};S.lastBackup=d.lastBackup||null;S.yedek=d.yedek||{};
     S.carryYear=d.carryYear||S.carryYear;
     if(!unsubR)listenRubs();
     if(!me.id&&$('#sheet').hidden&&S.players.length)whoSheet(true);

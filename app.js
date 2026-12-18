@@ -146,7 +146,7 @@ function emptyOyun(day){
 function dayNav(day){
   const ds=days(),i=day?ds.indexOf(day):-1;
   if(!day)return `<div class="dnav"><div><b>Henüz briç günü yok</b><small>İlk oyun başlayınca gün açılır</small></div></div>`;
-  return `<div class="dnav"><button data-act="dprev" ${i>0?'':'disabled'} aria-label="Önceki gün">‹</button><div><b>${esc(fmtDay(day.date))}</b><small>${i+1}. briç günü · ${day.rubbers.length} oyun</small></div><button data-act="dnext" ${i<ds.length-1?'':'disabled'} aria-label="Sonraki gün">›</button></div>`;
+  return `<div class="dnav"><button data-act="dprev" ${i>0?'':'disabled'} aria-label="Önceki gün">‹</button><button class="dpk" data-act="dpick" aria-label="Gün seç"><b>${esc(fmtDayY(day.date))} ▾</b><small>${i+1}. briç günü · ${day.rubbers.length} oyun</small></button><button data-act="dnext" ${i<ds.length-1?'':'disabled'} aria-label="Sonraki gün">›</button></div>`;
 }
 function viewDevam(){
   const day=vDay();
@@ -326,6 +326,13 @@ function openEdit(id){
   <div class="seg" style="margin-top:12px"><button data-act="epos" data-v="1" class="${e.alt?'on':''}">Alt</button><button data-act="epos" data-v="0" class="${e.alt?'':'on'}">Üst</button></div>
   <div class="row"><button class="danger" data-act="edel">Sil</button><button class="big" data-act="esave">Kaydet</button></div>`);
 }
+function drawDays(){
+  const ds=days().slice().reverse(),sh=ds.slice(0,ui.dn),cur=vDay();let m='';
+  const rows=sh.map(d=>{const mo=toDate(d.date).toLocaleDateString('tr-TR',{month:'long',year:'numeric'});const h=mo!==m?`<h4 class="mo">${esc(mo)}</h4>`:'';m=mo;
+    const T=dayTable(d),best=S.players.slice().sort((a,b)=>(T.tot[b.id]||0)-(T.tot[a.id]||0))[0];
+    return h+`<button class="dl${d===cur?' on':''}" data-act="dgo" data-id="${esc(d.id)}"><b>${esc(fmtDay(d.date))}</b><small>${d.rubbers.length} oyun${best&&T.tot[best.id]>0?' · günün birincisi '+esc(best.name)+' '+sg(T.tot[best.id]):''}</small></button>`}).join('');
+  sheet(`<h3>Briç günleri</h3><p class="hint">${ds.length} gün, en yenisi üstte.</p><div class="mlist">${rows}</div>${ds.length>sh.length?`<div class="row"><button class="ghost3" data-act="dmore" style="flex:1">Daha eski ${Math.min(12,ds.length-sh.length)} gün</button></div>`:''}<div class="row"><button class="big" data-act="close">Kapat</button></div>`);
+}
 function openCell(a,b){
   const day=vDay(),c=dayTable(day).cell[a+'|'+b];if(!c)return;
   sheet(`<h3>${esc(pn(a))} & ${esc(pn(b))}</h3><p class="hint">${esc(fmtDay(day.date))} · birlikte oynadıkları oyunlar</p>
@@ -483,6 +490,9 @@ const acts={
   untrash:b=>{W(updateDoc(RUB(b.dataset.id),{del:deleteField(),delBy:deleteField()}));toast('Oyun geri alındı')},
   bknow:async()=>{toast('Yedekleniyor…');try{await makeBackup(todayStr());toast('Yedek alındı')}catch(e){toast('Yedek alınamadı: '+(e.code||e.message))}},
   yrest:async b=>{try{await restoreBackup(b.dataset.k)}catch(e){toast('Yedek okunamadı: '+(e.code||e.message))}},
+  dpick:()=>{ui.dn=12;drawDays()},
+  dmore:()=>{ui.dn+=12;drawDays()},
+  dgo:b=>{ui.viewDay=b.dataset.id;closeSheet();render()},
   dprev:()=>{const ds=days(),i=ds.indexOf(vDay());if(i>0){ui.viewDay=ds[i-1].id;render()}},
   dnext:()=>{const ds=days(),i=ds.indexOf(vDay());if(i<ds.length-1){ui.viewDay=ds[i+1].id;render()}},
   cell:b=>openCell(b.dataset.a,b.dataset.b),

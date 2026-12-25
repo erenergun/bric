@@ -1,5 +1,6 @@
 import {initializeApp,getAuth,signInAnonymously,onAuthStateChanged,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,getDocs,writeBatch,arrayUnion,arrayRemove,deleteField,serverTimestamp} from './fb.js';
 import {firebaseConfig} from './config.js';
+import {startAwake,awakeState} from './awake.js';
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -201,7 +202,7 @@ function viewAyar(){
   const P=S.players;
   const age=S.lastBackup?new Date(S.lastBackup).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'hiç alınmadı';
   return `${installCard()}
-  <section class="card"><h3>Bu telefon</h3><p class="hint">Girdiğiniz puanlar bu isimle görünür.</p><div class="btns"><button class="ghost3" data-act="whoami">${me.id==='x'?'İzleyici':esc(who(me.id)||'Seçilmedi')} · değiştir</button></div></section>
+  <section class="card"><h3>Bu telefon</h3><p class="hint">Girdiğiniz puanlar bu isimle görünür.</p><div class="btns"><button class="ghost3" data-act="whoami">${me.id==='x'?'İzleyici':esc(who(me.id)||'Seçilmedi')} · değiştir</button></div><p class="hint" style="margin:10px 0 0" id="awk">${awkTxt()}</p></section>
   <section class="card"><h3>Oyuncular</h3><p class="hint"><b>Devreden:</b> uygulamaya geçmeden önceki son Genel Toplam (kağıttan), yalnızca ${S.carryYear} yılı için. Genel Toplam her yıl 1 Ocak’ta sıfırdan başlar. Değişiklik herkesin telefonuna gider.</p>
   <div class="plh"><span>Ad</span><span style="text-align:right">Devreden ${S.carryYear}</span><span></span></div>
   ${P.map(p=>`<div class="pl"><input id="pn-${esc(p.id)}" data-chg="pname" data-id="${esc(p.id)}" value="${esc(p.name)}" aria-label="Oyuncu adı"><input id="pc-${esc(p.id)}" data-chg="pcarry" data-id="${esc(p.id)}" type="number" step="10" value="${Number(S.carry[p.id])||0}" aria-label="${esc(p.name)} devreden"><span>${used(p.id)?'':`<button class="ghost3 small" data-act="pdel" data-id="${esc(p.id)}">Sil</button>`}</span></div>`).join('')}
@@ -242,6 +243,7 @@ function updKp(){
   document.querySelectorAll('.add').forEach(b=>b.disabled=!ui.typed);
 }
 function setStat(t,c){const s=$('#stat');s.textContent=t;s.className='st'+(c?' '+c:'')}
+const awkTxt=()=>awakeState()==='on'?'Ekran: uygulama açıkken kapanmaz.':'Ekran: açık tutulamıyor. Ekrana bir kez dokunun; düzelmezse pil tasarrufu modunu kapatın.';
 function status(){
   if(!navigator.onLine)setStat('Bağlantı yok · girişler bekliyor','off');
   else if(pending)setStat('Gönderiliyor…','wait');
@@ -580,6 +582,7 @@ function listen(){
 }
 
 /* ---------- boot ---------- */
+startAwake(()=>{const p=$('#awk');if(p)p.textContent=awkTxt()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (()=>{
   const h=new URLSearchParams(location.hash.slice(1));

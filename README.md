@@ -10,6 +10,7 @@ Briç masası için ortak ve canlı bir skor defteri. Telefona web uygulaması o
   - ortaklık tablosu (Toplam, Genel Toplam),
   - canlı eşitleme,
   - yedek alma.
+- `awake.js`: Uygulama açıkken ekranın kapanmasını önler.
 - `config.js`: Firebase web ayarları.
 - `fb.js`: Firebase SDK'sı (13.4.0), tek dosyaya paketlenmiş hali.
 - `manifest.webmanifest`, `sw.js`, `icons/`: Ana ekrana yükleme ve çevrimdışı açılış için gerekenler.

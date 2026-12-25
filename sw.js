@@ -1,5 +1,5 @@
-const C='bric-v6';
-const SHELL=['./','./index.html','./app.js','./fb.js','./config.js','./manifest.webmanifest','./icons/icon-192.png'];
+const C='bric-v8';
+const SHELL=['./','./index.html','./app.js','./awake.js','./fb.js','./config.js','./manifest.webmanifest','./icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

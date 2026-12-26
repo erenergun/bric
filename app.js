@@ -1,4 +1,4 @@
-import {initializeApp,getAuth,signInAnonymously,onAuthStateChanged,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,getDocs,writeBatch,arrayUnion,arrayRemove,deleteField,serverTimestamp} from './fb.js';
+import {initializeApp,getAuth,initializeAuth,browserLocalPersistence,inMemoryPersistence,signInAnonymously,onAuthStateChanged,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,getDocs,writeBatch,arrayUnion,arrayRemove,deleteField,serverTimestamp} from './fb.js';
 import {firebaseConfig} from './config.js';
 import {startAwake,awakeState} from './awake.js';
 
@@ -215,7 +215,7 @@ function viewAyar(){
 function gateView(msg){
   document.body.classList.add('gate');
   $('#view').className='';
-  $('#view').innerHTML=`<div class="gatebox card"><div class="suits" aria-hidden="true" style="font-size:28px"><b style="color:var(--ink)">♠</b><i>♥</i><i>♦</i><b style="color:var(--ink)">♣</b></div><h2>Masa kodu</h2><p class="hint">Uygulamayı WhatsApp’taki davet linkinden açın ya da mesajdaki masa kodunu yazın.</p>${msg?`<p class="warnp">${esc(msg)}</p>`:''}<input id="gcode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Masa kodu" aria-label="Masa kodu"><button class="big" data-act="gate" style="width:100%">Gir</button></div>`;
+  $('#view').innerHTML=`<div class="gatebox card"><div class="suits" aria-hidden="true" style="font-size:28px"><b style="color:var(--ink)">♠</b><i>♥</i><i>♦</i><b style="color:var(--ink)">♣</b></div><h2>Masa kodu</h2><p class="hint">Uygulamayı WhatsApp’taki davet linkinden açın ya da mesajdaki kodu veya linki buraya yapıştırın.</p>${msg?`<p class="warnp">${esc(msg)}</p>`:''}<input id="gcode" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Kod ya da link" aria-label="Masa kodu"><button class="big" data-act="gate" style="width:100%">Gir</button></div>`;
   setStat('Masa kodu bekleniyor','wait');
 }
 
@@ -452,6 +452,8 @@ function beat(force){
 
 const acts={
   gate:()=>tryCode($('#gcode').value),
+  retry:()=>{try{sessionStorage.setItem('bric.try',masa)}catch(e){}location.reload()},
+  recode:()=>{masa=null;LS.del('bric.masa');location.replace(location.pathname)},
   install:async()=>{if(!installEv)return;installEv.prompt();try{await installEv.userChoice}catch(e){}installEv=null;render()},
   whoami:()=>whoSheet(false),
   iam:b=>{me.id=b.dataset.id;closeSheet();render();beat(true)},
@@ -538,18 +540,48 @@ setInterval(()=>{const l=$('#live');if(l)l.textContent=liveLine()},30e3);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(ui.tab==='ayar')render()});
 
 /* ---------- connect ---------- */
-const norm=c=>String(c||'').trim().toLowerCase();
-function tryCode(c){c=norm(c);if(!c){gateView('Masa kodunu yazın.');return}LS.set('bric.masa',c);connect(c)}
-function badCode(){LS.del('bric.masa');try{sessionStorage.setItem('bric.err','1')}catch(e){}location.replace(location.pathname)}
+/* Kutuya link, mesajın tamamı ya da *kalın* kod yapıştırılsa da içinden kodu alır. */
+function norm(c){
+  c=String(c||'').trim().toLowerCase();
+  const k=c.lastIndexOf('m=');if(k>=0)c=c.slice(k+2).trim().split(/\s/)[0];else if(/[:\n]/.test(c))c=c.split(/[:\n]/).filter(x=>x.trim()).pop()||'';
+  return c.trim().replace(/[\s_\u2010-\u2015\u2212\u00ad]+/g,'-').replace(/[^a-z0-9-]/g,'').replace(/-+/g,'-').replace(/^-|-$/g,'');
+}
+const SAFE='bric.safe',OKK='bric.ok';
+const safeOn=()=>Date.now()-(+LS.get(SAFE)||0)<7*864e5;
+let stage='',lastErr='',watch=0,linked=false;
+function tryCode(c){
+  c=norm(c);if(!c){gateView('Masa kodunu yazın.');return}
+  if(masa){try{sessionStorage.setItem('bric.try',c)}catch(e){}location.replace(location.pathname);return}
+  connect(c);
+}
+function badCode(){if(LS.get('bric.masa')===masa)LS.del('bric.masa');try{sessionStorage.setItem('bric.err','1')}catch(e){}location.replace(location.pathname)}
+function good(){if(linked)return;linked=true;clearTimeout(watch);LS.set('bric.masa',masa);if(!safeOn())LS.set(OKK,'1');document.body.classList.remove('gate')}
+/* Bağlantı kurulamazsa sessizce beklemek yerine nedeni gösterir. Bu telefonda hiç bağlanılamadıysa
+   önce uyumlu kip (telefon hafızasını kullanmadan, basit bağlantıyla) kendiliğinden denenir. */
+function stuck(){
+  if(linked)return;
+  if(navigator.onLine&&!LS.get(OKK)&&!safeOn()){LS.set(SAFE,String(Date.now()));try{sessionStorage.setItem('bric.try',masa)}catch(e){}location.reload();return}
+  document.body.classList.add('gate');setStat('Bağlanamadı','off');
+  const os=(navigator.userAgent.match(/OS (\d+_\d+)/)||[])[1];
+  $('#view').className='';
+  $('#view').innerHTML=`<div class="gatebox card"><h2>Bağlanamadı</h2><p class="hint">${navigator.onLine?'Bu telefon veritabanına ulaşamıyor. VPN, reklam engelleyici ya da iCloud Özel Geçiş açıksa kapatın; Wi-Fi ile mobil veri arasında geçiş yapıp tekrar deneyin.':'İnternet bağlantısı yok. Bağlanınca tekrar deneyin.'}</p><p class="hint">Ayrıntı: ${esc(stage)}${lastErr?' · '+esc(lastErr):' · yanıt yok'}${os?' · iOS '+esc(os.replace('_','.')):''}${safeOn()?' · uyumlu kip':''}</p><button class="big" data-act="retry" style="width:100%">Tekrar dene</button><button class="ghost3" data-act="recode" style="width:100%;margin-top:10px">Kodu yeniden gir</button></div>`;
+}
+function fail(e){console.error(e);lastErr=(e&&(e.code||e.message))||'bilinmeyen hata';if(navigator.onLine&&!linked){clearTimeout(watch);stuck()}}
 function connect(code){
   masa=code;document.body.classList.remove('gate');
   $('#view').innerHTML='<p class="loading">Bağlanıyor…</p>';setStat('Bağlanıyor','wait');
-  const app=initializeApp(firebaseConfig);
-  try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
-  catch(e){db=initializeFirestore(app,{})}
-  const auth=getAuth(app);
-  onAuthStateChanged(auth,u=>{if(u&&!listening)listen()});
-  signInAnonymously(auth).catch(e=>{if(!auth.currentUser)setStat(navigator.onLine?'Giriş hatası: '+e.code:'Bağlantı yok','off')});
+  watch=setTimeout(stuck,safeOn()?20000:12000);stage='giriş';
+  try{
+    const app=initializeApp(firebaseConfig),safe=safeOn();let auth;
+    if(safe){db=initializeFirestore(app,{experimentalForceLongPolling:true});auth=initializeAuth(app,{persistence:[browserLocalPersistence,inMemoryPersistence]})}
+    else{
+      try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
+      catch(e){db=initializeFirestore(app,{})}
+      auth=getAuth(app);
+    }
+    onAuthStateChanged(auth,u=>{if(u&&!listening){stage='veri okuma';try{listen()}catch(e){fail(e)}}});
+    signInAnonymously(auth).catch(e=>{if(!auth.currentUser)fail(e)});
+  }catch(e){fail(e)}
 }
 function listenRubs(){
   if(unsubR)unsubR();
@@ -570,13 +602,14 @@ function listen(){
       if(!snap.metadata.fromCache)badCode();
       return;
     }
+    good();
     const d=snap.data();
     S.players=d.players||[];S.carry=d.carry||{};S.lastBackup=d.lastBackup||null;S.yedek=d.yedek||{};
     S.carryYear=d.carryYear||S.carryYear;
     if(!unsubR)listenRubs();
     if(!me.id&&$('#sheet').hidden&&S.players.length)whoSheet(true);
     soon();
-  },e=>{console.error(e);setStat('Okuma hatası: '+(e.code||''),'off')});
+  },e=>{setStat('Okuma hatası: '+(e.code||''),'off');fail(e)});
   onSnapshot(col('presence'),snap=>{pres={};snap.forEach(d=>{pres[d.id]=d.data()});const l=$('#live');if(l)l.textContent=liveLine()},()=>{});
   beat(true);
 }
@@ -586,9 +619,9 @@ startAwake(()=>{const p=$('#awk');if(p)p.textContent=awkTxt()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (()=>{
   const h=new URLSearchParams(location.hash.slice(1));
-  const code=norm(h.get('m')||LS.get('bric.masa'));
-  let err=false;try{err=sessionStorage.getItem('bric.err')==='1';sessionStorage.removeItem('bric.err')}catch(e){}
-  if(code&&!err){LS.set('bric.masa',code);connect(code)}
-  else gateView(err?'Bu kod tutmadı. WhatsApp mesajındaki kodu kontrol edin.':'');
+  let err=false,tr='';try{err=sessionStorage.getItem('bric.err')==='1';tr=sessionStorage.getItem('bric.try')||'';sessionStorage.removeItem('bric.err');sessionStorage.removeItem('bric.try')}catch(e){}
+  const code=norm(tr||h.get('m')||LS.get('bric.masa'));
+  if(code&&!err)connect(code);
+  else gateView(err?'Bu kod tutmadı. WhatsApp mesajındaki kodu tireleriyle birlikte yazın ya da mesajdaki linki buraya yapıştırın.':'');
 })();
 window.__bric={analyze,dayTable,genel,S,get rubs(){return rubs}};
